@@ -4,16 +4,54 @@
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="TaskFlow — a simple, private, open-source task manager. No account, no login, no tracking."
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link
             rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
         />
         <link
             rel="stylesheet"
             href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded"
         />
 
-        <title>Task-Flow-Pro</title>
+        <title>TaskFlow — Modern Task Management</title>
+        <script>
+            (function () {
+                try {
+                    var theme = null;
+                    var raw = localStorage.getItem("taskflow.settings.v1");
+                    if (raw) {
+                        var parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed.theme === "string") {
+                            theme = parsed.theme;
+                        }
+                    }
+                    if (!theme) {
+                        theme = localStorage.getItem("theme");
+                    }
+                    var backgrounds = {
+                        light: "#f8fafc",
+                        dark: "#020617",
+                        green: "#ecfdf5",
+                        pink: "#fdf2f8",
+                    };
+                    if (!Object.prototype.hasOwnProperty.call(backgrounds, theme)) {
+                        theme = "light";
+                    }
+                    var root = document.documentElement;
+                    root.classList.add(theme);
+                    root.style.colorScheme = theme === "dark" ? "dark" : "light";
+                    root.style.backgroundColor = backgrounds[theme];
+                } catch (error) {
+                    /* Storage unavailable — fall back to the default theme. */
+                }
+            })();
+        </script>
     </head>
     <body>
         <div id="root"></div>

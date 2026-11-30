@@ -1,69 +1,103 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+import { StoreProvider, useStore } from "./lib/store";
+import { UIProvider } from "./lib/uiContext";
+import { useStorageWriteFailed } from "./lib/useStorageStatus";
+import { ToastProvider, useToast } from "./components/ui/Toast";
+import { TaskActionsProvider, useTaskActions } from "./components/tasks/TaskActionsProvider";
+import { ProjectActionsProvider } from "./components/projects/ProjectActionsProvider";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
+import { AppShell } from "./components/layout/AppShell";
+import { useHashRoute, getHashParam } from "./lib/useHashRoute";
+import { Dashboard } from "./pages/Dashboard";
+import { Tasks } from "./pages/Tasks";
+import { Kanban } from "./pages/Kanban";
+import { Projects } from "./pages/Projects";
+import { ProjectDetails } from "./pages/ProjectDetails";
+import { Settings } from "./pages/Settings";
 
-import { Form } from "../component/Form";
-import { Themes } from "../component/Themes";
+function AppRoutes() {
+  const { route, navigate } = useHashRoute();
+  const { openNewTask } = useTaskActions();
+  const { recovered, projects, newerVersionFound } = useStore();
+  const storageFailed = useStorageWriteFailed();
+  const { toast } = useToast();
+  const storageWarned = useRef(false);
+  const newerVersionWarned = useRef(false);
 
-export type Theme = "light" | "pink" | "dark" | "green";
+  const projectId = route === "project" ? getHashParam("id") : null;
+  const activeProject = projectId ? projects.find((project) => project.id === projectId) : undefined;
+  const title = route === "project" && activeProject ? activeProject.name : undefined;
+  const subtitle =
+    route === "project" && activeProject
+      ? activeProject.description || "Project details and tasks."
+      : undefined;
 
-//saves to local storage for theme
-function App() {
-  const [openTheme, setOpenTheme] = useState(false);
-  const openThemeModal = () => setOpenTheme((prev) => !prev);
-  const [setting, setSetting] = useState(false);
-  const settingModal = () => setSetting((prev) => !prev);
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("theme") as Theme;
-      if (
-        saved === "dark" ||
-        saved === "light" ||
-        saved === "green" ||
-        saved === "pink"
-      ) {
-        return saved;
-      }
-    }
-    return "light";
-  });
-  //controls username switching
-  const [userName, setUserName] = useState("Guest");
-  const user = () => {
-    const prompte = window.prompt("Who is logging in today?");
-    prompte ? setUserName(prompte) : window.alert("Add a username");
-  };
-  const showName = () => {
-    if (userName !== "Guest") {
-      return `Welcome back ${userName}`;
-    }
-    return `Currently logged in as ${userName}`;
-  };
-
-  //controls theme switch
   useEffect(() => {
-    const root = window.document.documentElement;
-
-    root.classList.remove("green", "pink", "dark");
-
-    if (theme !== "light") {
-      root.classList.add(theme);
+    if (recovered) {
+      toast(
+        "Some saved data was unreadable and has been set aside. A backup copy was kept in this browser.",
+        "error",
+      );
     }
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+  }, [recovered, toast]);
+
+  useEffect(() => {
+    if (newerVersionFound !== null && !newerVersionWarned.current) {
+      newerVersionWarned.current = true;
+      toast(
+        "Data from a newer version of TaskFlow was found in this browser. It has been left untouched; update TaskFlow to open it.",
+        "error",
+      );
+    }
+  }, [newerVersionFound, toast]);
+
+  useEffect(() => {
+    if (storageFailed && !storageWarned.current) {
+      storageWarned.current = true;
+      toast(
+        "Changes could not be saved in this browser. Your work stays available for now, but it may be lost when you reload.",
+        "error",
+      );
+    }
+    if (!storageFailed) {
+      storageWarned.current = false;
+    }
+  }, [storageFailed, toast]);
 
   return (
-    <>
-      <section className="font-sans container min-h-screen min-w-screen bg-background flex flex-col gap-2 items-center justify-center">
-        <Form openThemeModal={openThemeModal} user={user} showName={showName} />
-        <Themes
-          user={user}
-          openThemeModal={openThemeModal}
-          openTheme={openTheme}
-          setTheme={setTheme}
-          setting={setting}
-          settingModal={settingModal}
-        />
-      </section>
-    </>
+    <AppShell
+      route={route}
+      title={title}
+      subtitle={subtitle}
+      onNavigate={navigate}
+      onNewTask={() => openNewTask()}
+    >
+      {route === "dashboard" && <Dashboard />}
+      {route === "tasks" && <Tasks />}
+      {route === "kanban" && <Kanban />}
+      {route === "projects" && <Projects />}
+      {route === "project" && <ProjectDetails />}
+      {route === "settings" && <Settings />}
+    </AppShell>
   );
 }
+
+function App() {
+  return (
+    <StoreProvider>
+      <ToastProvider>
+        <UIProvider>
+          <ProjectActionsProvider>
+            <TaskActionsProvider>
+              <ErrorBoundary>
+                <AppRoutes />
+              </ErrorBoundary>
+            </TaskActionsProvider>
+          </ProjectActionsProvider>
+        </UIProvider>
+      </ToastProvider>
+    </StoreProvider>
+  );
+}
+
 export default App;
